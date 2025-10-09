@@ -7,6 +7,7 @@ from typing import Optional
 from dataclasses import dataclass
 from src.lgraph.models import SqlImprovementState, SchemaInfo
 from src.lgraph.bq_client import BigQueryClient
+from src.common.response_models import AgentResponse
 import asyncio
 import logging
 import random

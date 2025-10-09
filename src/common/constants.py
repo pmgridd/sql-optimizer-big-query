@@ -55,6 +55,36 @@ SQL_ANTIPATTERNS = {
             "impact": "Low",
             "detection": ["GROUP BY without need"],
         },
+        "OWL001": {
+            "name": "ORDER BY without LIMIT",
+            "description": "ORDER BY without LIMIT on large result set causes unnecessary sorting overhead",
+            "impact": "High",
+            "detection": ["ORDER BY without LIMIT", "large table sorting"],
+        },
+        "CDT001": {
+            "name": "Count Distinct on Large Tables",
+            "description": "COUNT DISTINCT on large tables causes expensive shuffles, consider APPROX_COUNT_DISTINCT",
+            "impact": "High",
+            "detection": ["COUNT(DISTINCT", "large table with COUNT DISTINCT"],
+        },
+        "FBJ001": {
+            "name": "Filter After Join",
+            "description": "Applying filters after JOIN instead of before, reducing join efficiency",
+            "impact": "Medium",
+            "detection": ["WHERE clause after JOIN", "post-join filtering"],
+        },
+        "CJK001": {
+            "name": "Cast in Join Keys",
+            "description": "Casting join keys disables join optimizations and increases execution time",
+            "impact": "High",
+            "detection": ["CAST in JOIN condition", "type conversion in join"],
+        },
+        "RAU001": {
+            "name": "Redundant Alias Usage",
+            "description": "Redundant use of alias and function in both SELECT and HAVING clauses",
+            "impact": "Low",
+            "detection": ["repeated alias in HAVING", "function duplication"],
+        },
         "ODR001": {
             "name": "Using Ordinal Numbers in ORDER BY",
             "description": "Using column positions instead of names in ORDER BY reduces clarity",

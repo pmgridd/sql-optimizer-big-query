@@ -1,0 +1,170 @@
+test_cases:
+  - id: "profit_trend_analysis"
+    name: "Profit trend analysis with partitioned dimension join"
+    category: "aggregation"
+    sql: |
+      SELECT
+        d.d_year,
+        ROUND(SUM(cs.cs_net_profit) / 1e6, 2) AS profit_millions
+      FROM
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_sales` cs
+      JOIN
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.date_dim` d
+      ON
+        cs.cs_sold_date_sk = d.d_date_sk
+      GROUP BY
+        d.d_year
+      ORDER BY
+        d.d_year;
+    expected_antipatterns: []
+    expected_improvements: ["efficient_pattern"]
+    optimal_sql: |
+      SELECT
+        d.d_year,
+        ROUND(SUM(cs.cs_net_profit) / 1e6, 2) AS profit_millions
+      FROM
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_sales` cs
+      JOIN
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.date_dim` d
+      ON
+        cs.cs_sold_date_sk = d.d_date_sk
+      GROUP BY
+        d.d_year
+      ORDER BY
+        d.d_year;
+
+  - id: "redundant_alias_usage"
+    name: "Redundant alias and function usage in SELECT and HAVING"
+    category: "best_practice"
+    sql: |
+      SELECT
+        cr.cr_catalog_page_sk AS page_sk,
+        COUNT(cr.cr_order_number) AS return_count
+      FROM
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_returns` cr
+      WHERE
+        cr.cr_catalog_page_sk IS NOT NULL
+      GROUP BY
+        cr.cr_catalog_page_sk
+      HAVING
+        COUNT(cr.cr_order_number) > 10
+      ORDER BY
+        return_count DESC;
+    expected_antipatterns: ["RAU001"]
+    expected_improvements: ["use_having_alias"]
+    optimal_sql: |
+      SELECT
+        cr.cr_catalog_page_sk AS page_sk,
+        COUNT(cr.cr_order_number) AS return_count
+      FROM
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_returns` cr
+      WHERE
+        cr.cr_catalog_page_sk IS NOT NULL
+      GROUP BY
+        cr.cr_catalog_page_sk
+      HAVING
+        return_count > 10
+      ORDER BY
+        return_count DESC;
+
+  - id: "count_distinct_large_table"
+    name: "Count distinct on large table with shuffle overhead"
+    category: "performance"
+    sql: |
+      SELECT
+        cp.cp_catalog_page_id,
+        COUNT(DISTINCT cs.cs_bill_customer_sk) AS unique_customers
+      FROM
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_sales` cs
+      JOIN
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_page` cp
+      ON
+        cs.cs_catalog_page_sk = cp.cp_catalog_page_sk
+      GROUP BY
+        cp.cp_catalog_page_id
+      ORDER BY
+        unique_customers DESC
+      LIMIT 10;
+    expected_antipatterns: ["CDT001"]
+    expected_improvements: ["use_approx_count_distinct", "consider_pre_aggregation"]
+    optimal_sql: |
+      SELECT
+        cp.cp_catalog_page_id,
+        APPROX_COUNT_DISTINCT(cs.cs_bill_customer_sk) AS unique_customers
+      FROM
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_sales` cs
+      JOIN
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_page` cp
+      ON
+        cs.cs_catalog_page_sk = cp.cp_catalog_page_sk
+      GROUP BY
+        cp.cp_catalog_page_id
+      ORDER BY
+        unique_customers DESC
+      LIMIT 10;
+
+  - id: "filter_after_join"
+    name: "Filter applied after JOIN instead of before"
+    category: "performance"
+    sql: |
+      SELECT
+        p.p_promo_name,
+        COUNT(DISTINCT cs.cs_order_number) AS orders
+      FROM
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_sales` cs
+      JOIN
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.promotion` p
+      ON
+        cs.cs_promo_sk = p.p_promo_sk
+      WHERE
+        p.p_cost > 10
+      GROUP BY
+        p.p_promo_name
+      ORDER BY
+        orders DESC;
+    expected_antipatterns: ["FBJ001"]
+    expected_improvements: ["filter_before_join"]
+    optimal_sql: |
+      SELECT
+        p.p_promo_name,
+        COUNT(DISTINCT cs.cs_order_number) AS orders
+      FROM
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_sales` cs
+      JOIN
+        (SELECT p_promo_sk, p_promo_name FROM `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.promotion` WHERE p_cost > 10) p
+      ON
+        cs.cs_promo_sk = p.p_promo_sk
+      GROUP BY
+        p.p_promo_name
+      ORDER BY
+        orders DESC;
+
+  - id: "cast_in_join_keys"
+    name: "Casting join keys disables optimizations"
+    category: "performance"
+    sql: |
+      SELECT
+        d.d_date,
+        sr.sr_net_loss
+      FROM
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.store_returns` sr
+      JOIN
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.date_dim` d
+        ON CAST(sr.sr_returned_date_sk AS STRING) = CAST(d.d_date_sk AS STRING)
+      WHERE
+        sr.sr_net_loss > 0
+      LIMIT 100;
+    expected_antipatterns: ["CJK001"]
+    expected_improvements: ["use_native_types", "avoid_casting_join_keys"]
+    optimal_sql: |
+      SELECT
+        d.d_date,
+        sr.sr_net_loss
+      FROM
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.store_returns` sr
+      JOIN
+        `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.date_dim` d
+        ON sr.sr_returned_date_sk = d.d_date_sk
+      WHERE
+        sr.sr_net_loss > 0
+      LIMIT 100;

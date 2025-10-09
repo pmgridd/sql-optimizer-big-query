@@ -56,6 +56,14 @@ def setup_aiplatform():
             aiplatform.init(location=GCP_REGION, project=GCP_PROJECT)
             return None
         else:
+            # Create temporary file for service account so all GCP services can access it
+            import tempfile
+
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+                f.write(GOOGLE_APPLICATION_CREDENTIALS)
+                temp_creds_path = f.name
+            os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = temp_creds_path
+
             credentials = service_account.Credentials.from_service_account_info(
                 json.loads(GOOGLE_APPLICATION_CREDENTIALS)
             )

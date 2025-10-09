@@ -4,6 +4,7 @@ from src.lgraph.bq_client import BigQueryClient
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import RetryPolicy
 from src.lgraph.models import SqlImprovementState
+from src.common.response_models import AgentResponse
 import base64
 from quart import Quart, render_template, request, jsonify
 import asyncio
@@ -78,7 +79,25 @@ async def analyze():
         )
         if "error" in state:
             return jsonify(state), 400
-        return jsonify(state)
+
+        # Convert LangGraph state to AgentResponse format
+        antipatterns = []
+        if "antipatterns" in state and state["antipatterns"]:
+            for ap in state["antipatterns"]:
+                if isinstance(ap, dict) and "code" in ap:
+                    antipatterns.append(ap["code"])
+
+        optimized_sql = state.get("optimized_sql")
+
+        explanation = None
+        if "improvements" in state and state["improvements"]:
+            explanation = "; ".join(state["improvements"][:3])
+
+        response = AgentResponse(
+            antipatterns=antipatterns, optimized_sql=optimized_sql, explanation=explanation
+        )
+
+        return jsonify(response.model_dump())
     except Exception as e:
         return jsonify({"error": f"{e}"}), 400
 

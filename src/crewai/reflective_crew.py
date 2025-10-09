@@ -6,9 +6,9 @@ from src.crewai.models import (
     EvaluationSnapshot,
     ReflectionDecision,
     QuerySuggestions,
-    BestQueryChoice,
     ImprovementsAnalysis,
 )
+from src.common.response_models import AgentResponse
 from src.crewai.bq_client import BigQueryClient
 from src.common.env_setup import GCP_PROJECT, setup_aiplatform
 from src.crewai.tools import sql_tools
@@ -80,7 +80,7 @@ class ReflectiveLoopCrew:
             context=[
                 self.reflect_and_synthesize_round(),
             ],
-            output_pydantic=BestQueryChoice,
+            output_pydantic=AgentResponse,
         )
 
     @crew

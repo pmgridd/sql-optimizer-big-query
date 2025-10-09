@@ -343,9 +343,13 @@ execute_improvement_variants:
 suggest_best_query:
   description: >
     Given the QueryStats for the original query plus a list of QueryStats for improved queries,
-    choose the best one.
+    choose the best one and format the response according to the AgentResponse schema.
+
+    Extract antipattern codes from previous QueryAnalysis, include the chosen optimized SQL,
+    and provide a brief explanation of applied optimizations.
 
   expected_output: >
-    Return a BestQueryChoice object with "chosen_sql" and a justification.
+    Return an AgentResponse object with antipatterns (list of codes), optimized_sql (chosen query),
+    and explanation (brief justification for optimizations applied).
 
   agent: sql_developer

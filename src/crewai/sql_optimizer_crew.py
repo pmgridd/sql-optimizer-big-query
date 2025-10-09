@@ -6,9 +6,9 @@ from src.crewai.models import (
     QueryInfo,
     QueryAnalysis,
     QuerySuggestions,
-    BestQueryChoice,
     ImprovementsAnalysis,
 )
+from src.common.response_models import AgentResponse
 from src.crewai.bq_client import BigQueryClient
 from src.common.env_setup import GCP_PROJECT, setup_aiplatform
 from src.crewai.tools import sql_tools
@@ -89,7 +89,7 @@ class SqlAnalysisCrew:
                 self.execute_improvement_variants(),
                 self.sql_query_execution(),
             ],
-            output_pydantic=BestQueryChoice,
+            output_pydantic=AgentResponse,
         )
 
     @crew

@@ -37,7 +37,11 @@ reflect_and_synthesize_round:
 finalize_best_query:
   description: >
     When ReflectionDecision.continue_iterating is false OR a max‑iteration
-    limit is reached, output a BestQueryChoice containing the final best SQL
-    and a succinct justification.
-  expected_output: BestQueryChoice
+    limit is reached, format the final response according to the AgentResponse schema.
+
+    Extract antipattern codes from previous analysis, include the final best SQL,
+    and provide a brief explanation of applied optimizations.
+  expected_output: >
+    Return an AgentResponse object with antipatterns (list of codes), optimized_sql (final best query),
+    and explanation (succinct justification for optimizations applied).
   agent: sql_developer
