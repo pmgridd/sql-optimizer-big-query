@@ -1,0 +1,4 @@
+duckdb
+duckdb-extension-httpfs
+duckdb-extensions
+duckdb-extension-tpch
