@@ -18,9 +18,9 @@ def generate_tables(orders_target: int) -> None:
 
     ext_dir = os.path.expanduser("~/.duckdb/extensions")
     pathlib.Path(ext_dir).mkdir(parents=True, exist_ok=True)
-    con.execute(f"SET extension_directory='{ext_dir}';")
+    # con.execute(f"SET extension_directory='{ext_dir}';")
     con.execute("SET autoinstall_known_extensions=true;")
-    con.execute("SET custom_extension_repository='https://extensions.duckdb.org';")
+    # con.execute("SET custom_extension_repository='https://extensions.duckdb.org';")
 
     con.execute("""
         INSTALL httpfs;

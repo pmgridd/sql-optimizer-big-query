@@ -47,36 +47,87 @@ pipenv lock
 git add Pipfile.lock
 ```
 
-## Queries to test
+##  SQL queries
 
-### 1. Not Optimized query 1 (subqueries instead of window function)
+###  1️⃣ List all orders with customer info
+```bash
+SELECT 
+    o.o_orderkey,
+    o.o_orderdate,
+    c.c_custkey,
+    c.c_name,
+    c.c_nationkey
+FROM orders o
+JOIN customer c
+  ON o.o_custkey = c.c_custkey
+ORDER BY o.o_orderdate
+LIMIT 100;
+```
 
-```sql
+###  2️⃣ Count orders per customer
+```bash
+SELECT 
+    c.c_custkey,
+    c.c_name,
+    COUNT(o.o_orderkey) AS total_orders
+FROM customer c
+LEFT JOIN orders o
+  ON c.c_custkey = o.o_custkey
+GROUP BY c.c_custkey, c.c_name
+ORDER BY total_orders DESC
+LIMIT 50;
+```
+
+###  3️⃣ Line items for each order
+```bash
+SELECT 
+    l.l_orderkey,
+    l.l_partkey,
+    l.l_quantity,
+    l.l_extendedprice,
+    p.p_name
+FROM lineitem l
+JOIN part p
+  ON l.l_partkey = p.p_partkey
+ORDER BY l.l_orderkey
+LIMIT 100;
+```
+
+###  4️⃣ Orders with line items and customer info
+```bash
+SELECT 
+    o.o_orderkey,
+    o.o_orderdate,
+    c.c_name AS customer_name,
+    l.l_partkey,
+    l.l_quantity,
+    l.l_extendedprice
+FROM orders o
+JOIN customer c
+  ON o.o_custkey = c.c_custkey
+JOIN lineitem l
+  ON o.o_orderkey = l.l_orderkey
+ORDER BY o.o_orderkey
+LIMIT 100;
+```
+
+### 5️⃣ Parts sold per customer
+```bash
 SELECT
-    c.c_customer_sk,
-    s.cs_sold_date_sk,
-    s.cs_net_paid,
-    (SELECT SUM(cs_net_paid)
-     FROM `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_sales` AS inner_s
-     WHERE inner_s.cs_ship_customer_sk = c.c_customer_sk AND inner_s.cs_sold_date_sk <= s.cs_sold_date_sk) AS cumulative_spending,
-    (SELECT MAX(cs_sold_date_sk)
-     FROM `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_sales` AS lag_s
-     WHERE lag_s.cs_ship_customer_sk = c.c_customer_sk AND lag_s.cs_sold_date_sk < s.cs_sold_date_sk) AS prev_purchase_date
-FROM
-    `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.customer` AS c
-INNER JOIN
-    `gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_sales` AS s
-ON
-    c.c_customer_sk = s.cs_ship_customer_sk
-LIMIT 1
-```
-
-### 2. Not Optimized query 2 (cross join)
-```sql
-select * from gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.customer c CROSS join gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.catalog_sales s WHERE c.c_customer_sk = s.cs_ship_customer_sk limit 1
-```
-
-### 3. Not Optimized query 3 (cross join)
-```sql
-select * from gd-gcp-rnd-analytical-platform.adp_rnd_dwh_performance.customer limit 1
+    c.c_custkey,
+    c.c_name,
+    p.p_partkey,
+    p.p_name,
+    SUM(l.l_quantity) AS total_quantity,
+    SUM(l.l_extendedprice) AS total_sales
+FROM customer c
+JOIN orders o
+  ON c.c_custkey = o.o_custkey
+JOIN lineitem l
+  ON o.o_orderkey = l.l_orderkey
+JOIN part p
+  ON l.l_partkey = p.p_partkey
+GROUP BY c.c_custkey, c.c_name, p.p_partkey, p.p_name
+ORDER BY total_sales DESC
+LIMIT 50;
 ```

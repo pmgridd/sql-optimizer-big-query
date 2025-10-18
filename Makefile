@@ -14,18 +14,14 @@ dev-setup: ## Installs the development environment and pre-commit hooks
 	pipenv install --dev && \
 	pipenv run pre-commit install  # Install pre-commit hooks
 
+dev-update: ## Installs the development environment and pre-commit hooks
+	@pipenv install --dev
+
+dev-shell: ## Opens a pipenv shell
+	@pipenv shell
+
 run-local:
-	@pipenv run python -m src.main
-
-run-local-streaming:
-	@pipenv run python -m src.main_streaming_example
-
-docker-build-local:
-	@docker build -t sql-optimization-agents:latest -f docker/Dockerfile .
-
-docker-run-local:
-	@docker run -p 8880:8880 --env-file .env sql-optimization-agents:latest
-
+	@pipenv run python -m src.article.main
 dbl:
 	@docker build -t sql-optimization-agents:latest -f docker/Dockerfile .
 

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>LangGraph SQL Improvement Agent</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; flex-direction: column; align-items: center; background: #f4f6f8; color: #333; }
+        .container { width: 90%; max-width: 900px; }
+        textarea { width: 100%; padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #ccc; min-height: 100px; box-sizing: border-box; }
+        #log { width: 100%; height: 60vh; border: 1px solid #ccc; overflow-y: scroll; padding: 15px; background: white; margin: 20px 0; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .log-entry { padding: 10px; border-bottom: 1px solid #eee; }
+        .log-node { font-weight: bold; color: #0056b3; text-transform: uppercase; font-size: 0.8em; letter-spacing: 0.5px; }
+        .log-data { white-space: pre-wrap; word-wrap: break-word; font-family: "SF Mono", "Fira Code", monospace; background: #fafafa; padding: 10px; border-radius: 5px; margin-top: 5px; }
+        #controls { display: none; margin-top: 10px; text-align: center; }
+        button { padding: 12px 20px; font-size: 16px; font-weight: bold; cursor: pointer; border: none; border-radius: 5px; margin: 5px; transition: background-color 0.2s; }
+        #startBtn { background-color: #007bff; color: white; }
+        #acceptBtn { background-color: #28a745; color: white; }
+        #continueBtn { background-color: #ffc107; color: black; }
+        button:hover { opacity: 0.9; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>SQL Improvement Agent</h1>
+        <textarea id="sqlInput" placeholder="Enter your unoptimized SQL query here...">SELECT * FROM users ORDER BY signup_date</textarea>
+        <button id="startBtn">Optimize Query</button>
+        <div id="log"></div>
+        <div id="controls">
+            <button id="acceptBtn">✅ Accept & Finish</button>
+            <button id="continueBtn">🔁 Try Again</button>
+        </div>
+    </div>
+
+    <script>
+        const log = document.getElementById('log');
+        const controls = document.getElementById('controls');
+        const startBtn = document.getElementById('startBtn');
+        const acceptBtn = document.getElementById('acceptBtn');
+        const continueBtn = document.getElementById('continueBtn');
+        const sqlInput = document.getElementById('sqlInput');
+
+        let ws;
+
+        startBtn.addEventListener('click', () => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.close();
+            }
+            log.innerHTML = '';
+            startWorkflow();
+        });
+
+        function startWorkflow() {
+            ws = new WebSocket(`ws://${location.host}/ws`);
+
+            ws.onopen = function() {
+                logMessage("Status", "Connection established. Sending query...");
+                const query = sqlInput.value;
+                ws.send(JSON.stringify({ sql: query }));
+            };
+
+            ws.onmessage = function(event) {
+                const message = JSON.parse(event.data);
+                const node = message.node;
+                const data = message.data;
+
+                let content = '';
+                // Format the output nicely based on the node
+                switch(node) {
+                    case 'detect_antipatterns':
+                        content = data.antipatterns.map(ap => 
+                            `CODE: ${ap.code}\nNAME: ${ap.name}\nIMPACT: ${ap.impact}\nSUGGESTION: ${ap.suggestion}`
+                        ).join('\n\n') || "No antipatterns detected.";
+                        break;
+                    case 'generate_improvements':
+                        content = `Improvements:\n${data.improvements.join('\n')}\n\nOptimized SQL:\n${data.optimized_sql}`;
+                        break;
+                    case 'waiting_for_input':
+                        content = "Agent is waiting for your decision.";
+                        controls.style.display = 'block';
+                        break;
+                    case 'error':
+                        content = `An error occurred: ${data}`;
+                        break;
+                    default:
+                        content = JSON.stringify(data, null, 2);
+                }
+                logMessage(`Node: ${node}`, content);
+            };
+
+            ws.onclose = function() {
+                logMessage("Status", "Workflow finished. Connection closed.");
+                controls.style.display = 'none';
+            };
+            
+            ws.onerror = function(error) {
+                logMessage("Error", `WebSocket Error: ${JSON.stringify(error)}`);
+            };
+        }
+
+        acceptBtn.addEventListener('click', () => sendDecision('accept'));
+        continueBtn.addEventListener('click', () => sendDecision('continue'));
+
+        function sendDecision(decision) {
+            ws.send(JSON.stringify({ decision: decision }));
+            logMessage("Client", `Sent decision: ${decision}`);
+            controls.style.display = 'none';
+        }
+
+        function logMessage(node, data) {
+            const entry = document.createElement('div');
+            entry.classList.add('log-entry');
+            entry.innerHTML = `<div class="log-node">${node}</div><div class="log-data">${data}</div>`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+    </script>
+</body>
+</html>
